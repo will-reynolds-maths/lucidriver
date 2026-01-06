@@ -117,7 +117,7 @@ def play_game(sf, lc0, sf_depth, lc0_nodes, start_fen=None):
         else:
             move = engine.go(f"nodes {lc0_nodes}")
 
-        if shutdown_event.is_set() or move in ("0000", "(none)"):
+        if shutdown_event.is_set() or move in ["0000", "(none)", "a1a1"]:
             print("\nGame terminated.")
             break
 
@@ -134,31 +134,26 @@ def play_game(sf, lc0, sf_depth, lc0_nodes, start_fen=None):
 def save_pgn(filename, moves, event="Engine Match", site="Local",
              round_num=1, white="Stockfish", black="Lc0", start_fen=None):
     game = chess.pgn.Game()
-        
-    date = datetime.now().strftime("%Y.%m.%d")
-
-    result = "*"
-    if moves and moves[-1] in ["0000", "(none)", "a1a1"]:
-        result = "1-0" if len(moves) % 2 == 0 else "0-1"
-
-    game.headers["Event"] = event
-    game.headers["Site"] = site
-    game.headers["Date"] = date
-    game.headers["Round"] = round_num
-    game.headers["White"] = white
-    game.headers["Black"] = black
-    game.headers["Result"] = result
 
     if start_fen:
         game.headers["FEN"] = start_fen
         game.setup(chess.Board(start_fen))
 
-    while moves[-1] in ["0000", "(none)", "a1a1"]:
-        moves.pop()
-
     node = game
     for move in moves:
         node = node.add_variation(chess.Move.from_uci(move))
+    
+    result = "*"
+    if moves and node.san()[-1] == "#":
+        result = "1-0" if len(moves) % 2 == 1 else "0-1"
+
+    game.headers["Event"] = event
+    game.headers["Site"] = site
+    game.headers["Date"] = datetime.now().strftime("%Y.%m.%d")
+    game.headers["Round"] = round_num
+    game.headers["White"] = white
+    game.headers["Black"] = black
+    game.headers["Result"] = result
 
     exporter = chess.pgn.StringExporter(headers=True, variations=False, comments=False)
     pgn_string = game.accept(exporter)
@@ -225,7 +220,8 @@ def main():
                 None if fen == "startpos" else fen
             )
             if not shutdown_event.is_set():
-                pgn_file = datetime.now().strftime("%Y-%m-%d_%H%M%S_") + "sf_vs_lc0.pgn"
+                pgn_file = "./outs/" + datetime.now().strftime("%Y-%m-%d_%H%M%S_") \
+                            + "sf_vs_lc0.pgn"
                 save_pgn(
                     pgn_file,
                     moves,
