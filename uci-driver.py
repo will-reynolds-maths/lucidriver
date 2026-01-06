@@ -3,20 +3,16 @@
 # dependencies = ["python-chess"]
 # ///
 
-import subprocess
-import threading
-import queue
-import signal
+import subprocess, threading, queue, signal, argparse
 from datetime import datetime
-import argparse
-import chess # type: ignore
-import chess.pgn # type: ignore
+import chess, chess.pgn # type: ignore
 
-SF_DATA = ["./stockfish/stockfish-windows-x86-64-avx2.exe"]
-LC0_DATA = ["./lc0/lc0.exe", "--weights=./lc0/791556.pb.gz"]
+SF_CMD = ["./stockfish/stockfish-windows-x86-64-avx2.exe"]
+LC0_CMD = ["./lc0/lc0.exe", "--weights=./lc0/791556.pb.gz"]
+ENGINE_CMDS = {"sf": SF_CMD, "lc0": LC0_CMD}
 
-SF_DEPTH = 24
-LC0_NODES = 128_000
+SF_DEPTH_DEFAULT = 24
+LC0_NODES_DEFAULT = 128_000
 
 # ----------------------------
 # Global shutdown coordination
@@ -98,11 +94,15 @@ class UCIEngine:
 # Game logic
 # ----------------------------
 
-def play_game(sf, lc0, sf_depth, lc0_nodes, start_fen=None):
+def play_game(white, black, white_go, black_go, white_name, black_name, start_fen=None):
     moves = []
-    engines = [sf, lc0]
-    names = ["Stockfish", "Lc0"]
-    turn = 0
+    engines = [white, black]
+    names = [white_name, black_name]
+
+    if start_fen:
+        turn = 0 if start_fen.split()[1] == "w" else 1
+    else:
+        turn = 0
 
     while not shutdown_event.is_set():
         engine = engines[turn]
@@ -112,10 +112,7 @@ def play_game(sf, lc0, sf_depth, lc0_nodes, start_fen=None):
         engine.set_position(moves, start_fen)
         print(f"\rMove {move_number}, {name} thinking...", end="", flush=True)
 
-        if engine is sf:
-            move = engine.go(f"depth {sf_depth}")
-        else:
-            move = engine.go(f"nodes {lc0_nodes}")
+        move = engine.go(white_go if turn == 0 else black_go)
 
         if shutdown_event.is_set() or move in ["0000", "(none)", "a1a1"]:
             print("\nGame terminated.")
@@ -123,16 +120,18 @@ def play_game(sf, lc0, sf_depth, lc0_nodes, start_fen=None):
 
         moves.append(move)
         print(f"\rMove {move_number}, {name} played: {move}          ")
+
         turn ^= 1
 
     return moves
+
 
 # ----------------------------
 # PGN output
 # ----------------------------
 
 def save_pgn(filename, moves, event="Engine Match", site="Local",
-             round_num=1, white="Stockfish", black="Lc0", start_fen=None):
+             round_num=1, white_plyr="NN", black_plyr="NN", start_fen=None):
     game = chess.pgn.Game()
 
     if start_fen:
@@ -151,8 +150,8 @@ def save_pgn(filename, moves, event="Engine Match", site="Local",
     game.headers["Site"] = site
     game.headers["Date"] = datetime.now().strftime("%Y.%m.%d")
     game.headers["Round"] = round_num
-    game.headers["White"] = white
-    game.headers["Black"] = black
+    game.headers["White"] = white_plyr
+    game.headers["Black"] = black_plyr
     game.headers["Result"] = result
 
     exporter = chess.pgn.StringExporter(headers=True, variations=False, comments=False)
@@ -161,7 +160,7 @@ def save_pgn(filename, moves, event="Engine Match", site="Local",
         f.write(pgn_string)
 
 # ----------------------------
-# Argument parser
+# Argument parsing
 # ----------------------------
 
 def parse_args():
@@ -176,19 +175,17 @@ def parse_args():
         help="Starting position in FEN (default: startpos)"
     )
 
-    parser.add_argument(
-        "--sf-depth",
-        type=int,
-        default=SF_DEPTH,
-        help=f"Stockfish search depth (default: {SF_DEPTH})"
-    )
+    parser.add_argument("--white", choices=["sf", "lc0"], required=True)
+    parser.add_argument("--black", choices=["sf", "lc0"], required=True)
 
-    parser.add_argument(
-        "--lc0-nodes",
-        type=int,
-        default=LC0_NODES,
-        help=f"Lc0 node limit per move (default: {LC0_NODES})"
-    )
+    white_limit = parser.add_mutually_exclusive_group()
+    white_limit.add_argument("--white-depth", type=int)
+    white_limit.add_argument("--white-nodes", type=int)
+
+    black_limit = parser.add_mutually_exclusive_group()
+    black_limit.add_argument("--black-depth", type=int)
+    black_limit.add_argument("--black-nodes", type=int)
+
 
     return parser.parse_args()
 
@@ -196,27 +193,47 @@ def parse_args():
 # Main entry point
 # ----------------------------
 
+def build_go(depth, nodes):
+    if nodes is not None:
+        return f"nodes {nodes}"
+    return f"depth {depth}"
+
 def main():
     args = parse_args()
 
-    sf = None
-    lc0 = None
-    try:
-        sf = UCIEngine(SF_DATA)
-        lc0 = UCIEngine(LC0_DATA)
 
-        sf_depth = args.sf_depth
-        lc0_nodes = args.lc0_nodes
+    white = None
+    black = None
+    try:
+        white = UCIEngine(ENGINE_CMDS[args.white])
+        black = UCIEngine(ENGINE_CMDS[args.black])
+        white_name = args.white
+        black_name = args.black
+
+        white_depth, white_nodes = args.white_depth, args.white_nodes
+        if white_depth is None and white_nodes is None:
+            white_depth = 1
+            print("Warning: no limit specified for White; defaulting to depth 1")
+
+        black_depth, black_nodes = args.black_depth, args.black_nodes
+        if black_depth is None and black_nodes is None:
+            black_depth = 1
+            print("Warning: no limit specified for Black; defaulting to depth 1")
+
         starting_positions = [args.fen]
 
         for round_num, fen in enumerate(starting_positions, start=1):
             if shutdown_event.is_set():
                 break
+            white_go = build_go(args.white_depth, args.white_nodes)
+            black_go = build_go(args.black_depth, args.black_nodes)
             moves = play_game(
-                sf,
-                lc0,
-                sf_depth,
-                lc0_nodes,
+                white,
+                black,
+                white_go,
+                black_go,
+                white_name,
+                black_name,
                 None if fen == "startpos" else fen
             )
             if not shutdown_event.is_set():
@@ -226,15 +243,17 @@ def main():
                     pgn_file,
                     moves,
                     round_num=round_num,
+                    white_plyr=white_name + " at " + white_go,
+                    black_plyr=black_name + " at " + black_go,
                     start_fen=None if fen == "startpos" else fen
                 )
 
     finally:
         print("\nShutting down engines...")
-        if sf:
-            sf.quit()
-        if lc0:
-            lc0.quit()
+        if white:
+            white.quit()
+        if black:
+            black.quit()
 
 if __name__ == "__main__":
     main()
