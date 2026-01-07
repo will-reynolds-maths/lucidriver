@@ -57,6 +57,7 @@ def main():
             black_go = build_go(job["black_depth"], job["black_nodes"], "Black")
 
             board = play_game(
+                round_num,
                 white,
                 black,
                 white_go,

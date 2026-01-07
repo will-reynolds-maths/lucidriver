@@ -4,7 +4,8 @@ from chess import Board, Move, WHITE
 # Game logic
 # ----------------------------
 
-def play_game(white,
+def play_game(round_num,
+              white,
               black,
               white_go,
               black_go,
@@ -19,7 +20,7 @@ def play_game(white,
             reason = board.outcome(claim_draw=True)
 
             if reason:
-                print(f"\nGame terminated. Result: {reason.result()}")
+                print(f"\rGame {round_num}: {reason.result()} after {board.fullmove_number} moves        \n")
             else:
                 print(f"\nGame terminated.")
             
@@ -35,7 +36,7 @@ def play_game(white,
             name = black_name
 
         engine.set_position(board)
-        print(f"\rMove {board.fullmove_number}, {name} thinking...", end="", flush=True)
+        print(f"\rGame {round_num}, move {board.fullmove_number}: {name} thinking...", end="    ", flush=True)
         uci = engine.go(go_cmd)
 
         if shutdown_event.is_set():
@@ -56,7 +57,7 @@ def play_game(white,
             print(f"\nIllegal move received: {board.san(move)!r}")
             break
 
-        print(f"\rMove {board.fullmove_number}, {name} played: {board.san(move)}          ")
+        # print(f"\rMove {board.fullmove_number}, {name} played: {board.san(move)}          ")
         board.push(move)
 
     return board
