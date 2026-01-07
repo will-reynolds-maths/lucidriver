@@ -2,7 +2,14 @@
 # Game logic
 # ----------------------------
 
-def play_game(white, black, white_go, black_go, white_name, black_name, shutdown_event, start_fen=None):
+def play_game(white,
+              black,
+              white_go,
+              black_go,
+              white_name,
+              black_name,
+              shutdown_event,
+              start_fen=None):
     moves = []
     engines = [white, black]
     names = [white_name, black_name]

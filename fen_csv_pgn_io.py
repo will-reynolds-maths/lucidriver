@@ -45,8 +45,14 @@ def load_jobs(args):
 # PGN output
 # ----------------------------
 
-def save_pgn(filename, moves, event="Engine Match", site="Local",
-             round_num=1, white_plyr="NN", black_plyr="NN", start_fen=None):
+def save_pgn(filename,
+             moves,
+             event="Engine Match",
+             site="Local",
+             round_num=1,
+             white_plyr="NN",
+             black_plyr="NN",
+             start_fen=None):
     game = chess.pgn.Game()
 
     if start_fen:

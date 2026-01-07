@@ -1,5 +1,9 @@
 import subprocess, threading, queue
 
+# ----------------------------
+# UCI Engine wrapper
+# ----------------------------
+
 class UCIEngine:
     def __init__(self, cmd, shutdown_event):
         self.proc = subprocess.Popen(
