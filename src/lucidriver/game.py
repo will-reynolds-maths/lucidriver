@@ -61,4 +61,4 @@ def play_game(white,
         board.push(move)
         uci_strings.append(uci_string)
 
-    return uci_strings
+    return board

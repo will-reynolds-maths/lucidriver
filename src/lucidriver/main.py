@@ -50,7 +50,7 @@ def main():
             white_go = build_go(job["white_depth"], job["white_nodes"], "White")
             black_go = build_go(job["black_depth"], job["black_nodes"], "Black")
 
-            uci_strings = play_game(
+            board = play_game(
                 white,
                 black,
                 white_go,
@@ -63,7 +63,7 @@ def main():
 
             save_pgn(
                 pgn_file,
-                moves=uci_strings,
+                board,
                 round_num=round_num,
                 white_plyr=f"{white_key} at {white_go}",
                 black_plyr=f"{black_key} at {black_go}",

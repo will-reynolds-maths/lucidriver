@@ -1,11 +1,14 @@
-import chess
+from chess import Board, Move
 from lucidriver.custom_io import make_pgn
 
 def test_make_pgn_startpos_basic_game():
+    board = Board()
     moves = ["e2e4", "e7e5", "g1f3", "b8c6"]
+    for uci_string in moves:
+        board.push(Move.from_uci(uci_string))
 
     pgn = make_pgn(
-        moves=moves,
+        board = board,
         round_num=1,
         white_plyr="sf at depth 8",
         black_plyr="lc0 at nodes 1000",
@@ -20,10 +23,13 @@ def test_make_pgn_startpos_basic_game():
 
 def test_make_pgn_includes_fen_header():
     fen = "8/8/8/8/8/8/4K3/4k3 w - - 0 1"
+    board = Board(fen)
     moves = ["e2e1q"]
+    for uci_string in moves:
+        board.push(Move.from_uci(uci_string))
 
     pgn = make_pgn(
-        moves=moves,
+        board = board,
         round_num=1,
         white_plyr="sf at depth 1",
         black_plyr="sf at depth 1",
@@ -33,8 +39,10 @@ def test_make_pgn_includes_fen_header():
     assert f'[FEN "{fen}"]' in pgn
 
 def test_make_pgn_no_moves():
+    board = Board()
+
     pgn = make_pgn(
-        moves=[],
+        board=board,
         round_num=1,
         white_plyr="sf",
         black_plyr="lc0",

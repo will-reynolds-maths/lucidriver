@@ -1,5 +1,6 @@
 import csv
-import chess, chess.pgn
+from chess import Board, Termination
+from chess.pgn import Game, StringExporter
 from datetime import datetime
 from typing import cast
 from lucidriver.custom_types import EngineName, Job
@@ -65,27 +66,35 @@ def load_jobs(args):
 # PGN output
 # ----------------------------
 
-def make_pgn(moves=[],
-             event="Engine Match",
-             site="Local",
-             round_num=1,
-             white_plyr="NN",
-             black_plyr="NN",
-             start_fen=None
+def make_pgn(board: Board,
+             event: str = "Engine Match",
+             site: str = "Local",
+             round_num: int = 1,
+             white_plyr: str = "NN",
+             black_plyr: str = "NN",
+             start_fen: str | None = None
              ) -> str:
-    game = chess.pgn.Game()
+    game = Game().from_board(board)
+    outcome = board.outcome(claim_draw=True)
+
+    if outcome is not None:
+        termination = outcome.termination
+
+        comment_map = {
+            Termination.CHECKMATE: "Checkmate",
+            Termination.STALEMATE: "Stalemate",
+            Termination.INSUFFICIENT_MATERIAL: "Draw by insufficient material",
+            Termination.THREEFOLD_REPETITION: "Draw by threefold repetition",
+            Termination.FIFTY_MOVES: "Draw by fifty-move rule",
+            Termination.SEVENTYFIVE_MOVES: "Draw by seventy-five-move rule",
+        }
+
+        comment = comment_map.get(termination)
+        if comment:
+            game.end().comment = comment
 
     if start_fen:
         game.headers["FEN"] = start_fen
-        game.setup(chess.Board(start_fen))
-
-    node = game
-    for uci_string in moves:
-        node = node.add_variation(chess.Move.from_uci(uci_string))
-    
-    result = "*"
-    if moves and node.san()[-1] == "#": # type: ignore
-        result = "1-0" if len(moves) % 2 == 1 else "0-1"
 
     game.headers["Event"] = event
     game.headers["Site"] = site
@@ -93,16 +102,17 @@ def make_pgn(moves=[],
     game.headers["Round"] = str(round_num)
     game.headers["White"] = white_plyr
     game.headers["Black"] = black_plyr
-    game.headers["Result"] = result
 
-    exporter = chess.pgn.StringExporter(headers=True, variations=False, comments=False)
+    exporter = StringExporter(headers=True, variations=False, comments=True)
     pgn = game.accept(exporter) + '\n\n\n'
     return pgn
+
 
 def write_pgn(path: str, pgn: str) -> None:
     with open(path, "a") as f:
         f.write(pgn)
 
-def save_pgn(path: str, **kwargs) -> None:
-    pgn = make_pgn(**kwargs)
+
+def save_pgn(path: str, *args, **kwargs) -> None:
+    pgn = make_pgn(*args, **kwargs)
     write_pgn(path, pgn)
