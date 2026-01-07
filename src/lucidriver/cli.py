@@ -23,9 +23,8 @@ def parse_args(argv=None):
         help="Path to CSV file with one game per row"
     )
 
-
-    parser.add_argument("--white", choices=["sf", "lc0"], required=True)
-    parser.add_argument("--black", choices=["sf", "lc0"], required=True)
+    parser.add_argument("--white", choices=["sf", "lc0"])
+    parser.add_argument("--black", choices=["sf", "lc0"])
 
     white_limit = parser.add_mutually_exclusive_group()
     white_limit.add_argument("--white-depth", type=int)
