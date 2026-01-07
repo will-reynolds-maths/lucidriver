@@ -80,8 +80,8 @@ def make_pgn(moves=[],
         game.setup(chess.Board(start_fen))
 
     node = game
-    for move in moves:
-        node = node.add_variation(chess.Move.from_uci(move))
+    for uci_string in moves:
+        node = node.add_variation(chess.Move.from_uci(uci_string))
     
     result = "*"
     if moves and node.san()[-1] == "#": # type: ignore

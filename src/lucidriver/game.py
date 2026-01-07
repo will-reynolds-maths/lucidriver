@@ -1,3 +1,5 @@
+from chess import Board, Move, WHITE
+
 # ----------------------------
 # Game logic
 # ----------------------------
@@ -10,32 +12,53 @@ def play_game(white,
               black_name,
               shutdown_event,
               start_fen=None):
-    moves = []
-    engines = [white, black]
-    names = [white_name, black_name]
-
-    if start_fen:
-        turn = 0 if start_fen.split()[1] == "w" else 1
-    else:
-        turn = 0
+    uci_strings = []
+    board = Board(start_fen) if start_fen else Board()
 
     while not shutdown_event.is_set():
-        engine = engines[turn]
-        name = names[turn]
-        move_number = len(moves) // 2 + 1
+        if board.is_game_over(claim_draw=True):
+            reason = board.outcome(claim_draw=True)
+            if reason:
+                print(f"\nGame terminated. Result: {reason.result()}")
+            else:
+                print(f"\nGame terminated.")
+            
+            break
 
-        engine.set_position(moves, start_fen)
+        if board.turn == WHITE:
+            engine = white
+            go_cmd = white_go
+            name = white_name
+        else:
+            engine = black
+            go_cmd = black_go
+            name = black_name
+        move_number = len(uci_strings) // 2 + 1
+
+        engine.set_position(uci_strings, start_fen)
         print(f"\rMove {move_number}, {name} thinking...", end="", flush=True)
+        uci_string = engine.go(go_cmd)
 
-        move = engine.go(white_go if turn == 0 else black_go)
-
-        if shutdown_event.is_set() or move in ["0000", "(none)", "a1a1"]:
+        if shutdown_event.is_set():
             print("\nGame terminated.")
             break
 
-        moves.append(move)
-        print(f"\rMove {move_number}, {name} played: {move}          ")
+        if uci_string is None:
+            print("\nEngine did not return a move.")
+            break
 
-        turn ^= 1
+        try:
+            move = Move.from_uci(uci_string)
+        except ValueError:
+            print(f"\nInvalid UCI move received: {uci_string!r}")
+            break
 
-    return moves
+        if move not in board.legal_moves:
+            print(f"\nIllegal move received: {uci_string!r}")
+            break
+
+        print(f"\rMove {move_number}, {name} played: {board.san(move)}          ")
+        board.push(move)
+        uci_strings.append(uci_string)
+
+    return uci_strings
