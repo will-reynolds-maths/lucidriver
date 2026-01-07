@@ -5,7 +5,7 @@
 
 from datetime import datetime
 from cli import parse_args
-from fen_csv_pgn_io import load_jobs, save_pgn
+from custom_io import load_jobs, save_pgn
 from engine import UCIEngine
 from game import play_game
 from runtime import shutdown_event, install_signal_handlers
