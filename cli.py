@@ -1,0 +1,39 @@
+import argparse
+
+# ----------------------------
+# Argument parsing
+# ----------------------------
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Batch engine games with per-move limitation from the command line"
+    )
+
+    input_mode = parser.add_mutually_exclusive_group(required=True)
+
+    input_mode.add_argument(
+        "--fen",
+        type=str,
+        help="Single starting position (FEN or 'startpos')"
+    )
+
+    input_mode.add_argument(
+        "--csv",
+        type=str,
+        help="Path to CSV file with one game per row"
+    )
+
+
+    parser.add_argument("--white", choices=["sf", "lc0"])
+    parser.add_argument("--black", choices=["sf", "lc0"])
+
+    white_limit = parser.add_mutually_exclusive_group()
+    white_limit.add_argument("--white-depth", type=int)
+    white_limit.add_argument("--white-nodes", type=int)
+
+    black_limit = parser.add_mutually_exclusive_group()
+    black_limit.add_argument("--black-depth", type=int)
+    black_limit.add_argument("--black-nodes", type=int)
+
+
+    return parser.parse_args()
