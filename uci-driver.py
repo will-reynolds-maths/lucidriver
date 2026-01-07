@@ -155,7 +155,7 @@ def save_pgn(filename, moves, event="Engine Match", site="Local",
     game.headers["Result"] = result
 
     exporter = chess.pgn.StringExporter(headers=True, variations=False, comments=False)
-    pgn_string = game.accept(exporter)
+    pgn_string = game.accept(exporter) + '\n\n\n'
     with open(filename, "a") as f:
         f.write(pgn_string)
 
@@ -168,12 +168,20 @@ def parse_args():
         description="Run Stockfish vs Lc0 from the command line"
     )
 
-    parser.add_argument(
+    fen_input = parser.add_mutually_exclusive_group(required=True)
+
+    fen_input.add_argument(
         "--fen",
         type=str,
-        default="startpos",
-        help="Starting position in FEN (default: startpos)"
+        help="Single starting position (FEN or 'startpos')"
     )
+
+    fen_input.add_argument(
+        "--fen-file",
+        type=str,
+        help="Path to text file containing one FEN per line"
+    )
+
 
     parser.add_argument("--white", choices=["sf", "lc0"], required=True)
     parser.add_argument("--black", choices=["sf", "lc0"], required=True)
@@ -198,6 +206,22 @@ def build_go(depth, nodes):
         return f"nodes {nodes}"
     return f"depth {depth}"
 
+def load_fens(args):
+    if args.fen is not None:
+        return [args.fen]
+
+    with open(args.fen_file, "r", encoding="utf-8") as f:
+        fens = [
+            line.strip()
+            for line in f
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
+
+    if not fens:
+        raise ValueError("FEN file is empty")
+
+    return fens
+
 def main():
     args = parse_args()
 
@@ -220,7 +244,9 @@ def main():
             black_depth = 1
             print("Warning: no limit specified for Black; defaulting to depth 1")
 
-        starting_positions = [args.fen]
+        starting_positions = load_fens(args)
+        pgn_file = "./outs/" + datetime.now().strftime("%Y-%m-%d_%H%M%S_") \
+                            + "sf_vs_lc0.pgn"
 
         for round_num, fen in enumerate(starting_positions, start=1):
             if shutdown_event.is_set():
@@ -237,8 +263,6 @@ def main():
                 None if fen == "startpos" else fen
             )
             if not shutdown_event.is_set():
-                pgn_file = "./outs/" + datetime.now().strftime("%Y-%m-%d_%H%M%S_") \
-                            + "sf_vs_lc0.pgn"
                 save_pgn(
                     pgn_file,
                     moves,
