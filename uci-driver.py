@@ -3,7 +3,7 @@
 # dependencies = ["python-chess"]
 # ///
 
-import subprocess, threading, queue, signal, argparse
+import subprocess, threading, queue, signal, argparse, csv
 from datetime import datetime
 import chess, chess.pgn # type: ignore
 
@@ -168,23 +168,23 @@ def parse_args():
         description="Run Stockfish vs Lc0 from the command line"
     )
 
-    fen_input = parser.add_mutually_exclusive_group(required=True)
+    input_mode = parser.add_mutually_exclusive_group(required=True)
 
-    fen_input.add_argument(
+    input_mode.add_argument(
         "--fen",
         type=str,
         help="Single starting position (FEN or 'startpos')"
     )
 
-    fen_input.add_argument(
-        "--fen-file",
+    input_mode.add_argument(
+        "--csv",
         type=str,
-        help="Path to text file containing one FEN per line"
+        help="Path to CSV file with one game per row"
     )
 
 
-    parser.add_argument("--white", choices=["sf", "lc0"], required=True)
-    parser.add_argument("--black", choices=["sf", "lc0"], required=True)
+    parser.add_argument("--white", choices=["sf", "lc0"])
+    parser.add_argument("--black", choices=["sf", "lc0"])
 
     white_limit = parser.add_mutually_exclusive_group()
     white_limit.add_argument("--white-depth", type=int)
@@ -206,78 +206,91 @@ def build_go(depth, nodes):
         return f"nodes {nodes}"
     return f"depth {depth}"
 
-def load_fens(args):
-    if args.fen is not None:
-        return [args.fen]
+def load_jobs_from_csv(csv_path):
+    jobs = []
+    with open(csv_path, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            jobs.append({
+                "fen": row["fen"].strip(),
+                "white": row["white"].strip(),
+                "black": row["black"].strip(),
+                "white_depth": int(row["white_depth"]) if row["white_depth"] else None,
+                "white_nodes": int(row["white_nodes"]) if row["white_nodes"] else None,
+                "black_depth": int(row["black_depth"]) if row["black_depth"] else None,
+                "black_nodes": int(row["black_nodes"]) if row["black_nodes"] else None,
+            })
+    if not jobs:
+        raise ValueError("CSV file contains no jobs")
+    return jobs
 
-    with open(args.fen_file, "r", encoding="utf-8") as f:
-        fens = [
-            line.strip()
-            for line in f
-            if line.strip() and not line.lstrip().startswith("#")
-        ]
+def job_from_args(args):
+    return {
+        "fen": args.fen,
+        "white": args.white,
+        "black": args.black,
+        "white_depth": args.white_depth,
+        "white_nodes": args.white_nodes,
+        "black_depth": args.black_depth,
+        "black_nodes": args.black_nodes,
+    }
 
-    if not fens:
-        raise ValueError("FEN file is empty")
-
-    return fens
+def load_jobs(args):
+    if args.csv:
+        return load_jobs_from_csv(args.csv)
+    else:
+        return [job_from_args(args)]
 
 def main():
     args = parse_args()
+    jobs = load_jobs(args)
 
-
-    white = None
-    black = None
+    engines = {}
     try:
-        white = UCIEngine(ENGINE_CMDS[args.white])
-        black = UCIEngine(ENGINE_CMDS[args.black])
-        white_name = args.white
-        black_name = args.black
+        pgn_file = (
+            "./outs/"
+            + datetime.now().strftime("%Y-%m-%d_%H%M%S_")
+            + "engine_games.pgn"
+        )
 
-        white_depth, white_nodes = args.white_depth, args.white_nodes
-        if white_depth is None and white_nodes is None:
-            white_depth = 1
-            print("Warning: no limit specified for White; defaulting to depth 1")
+        for round_num, job in enumerate(jobs, start=1):
+            white_key = job["white"]
+            black_key = job["black"]
 
-        black_depth, black_nodes = args.black_depth, args.black_nodes
-        if black_depth is None and black_nodes is None:
-            black_depth = 1
-            print("Warning: no limit specified for Black; defaulting to depth 1")
+            if white_key not in engines:
+                engines[white_key] = UCIEngine(ENGINE_CMDS[white_key])
+            if black_key not in engines:
+                engines[black_key] = UCIEngine(ENGINE_CMDS[black_key])
 
-        starting_positions = load_fens(args)
-        pgn_file = "./outs/" + datetime.now().strftime("%Y-%m-%d_%H%M%S_") \
-                            + "sf_vs_lc0.pgn"
+            white = engines[white_key]
+            black = engines[black_key]
 
-        for round_num, fen in enumerate(starting_positions, start=1):
-            if shutdown_event.is_set():
-                break
-            white_go = build_go(args.white_depth, args.white_nodes)
-            black_go = build_go(args.black_depth, args.black_nodes)
+            white_go = build_go(job["white_depth"], job["white_nodes"])
+            black_go = build_go(job["black_depth"], job["black_nodes"])
+
             moves = play_game(
                 white,
                 black,
                 white_go,
                 black_go,
-                white_name,
-                black_name,
-                None if fen == "startpos" else fen
+                white_key,
+                black_key,
+                job["fen"]
             )
-            if not shutdown_event.is_set():
-                save_pgn(
-                    pgn_file,
-                    moves,
-                    round_num=round_num,
-                    white_plyr=white_name + " at " + white_go,
-                    black_plyr=black_name + " at " + black_go,
-                    start_fen=None if fen == "startpos" else fen
-                )
+
+            save_pgn(
+                pgn_file,
+                moves,
+                round_num=round_num,
+                white_plyr=f"{white_key} at {white_go}",
+                black_plyr=f"{black_key} at {black_go}",
+                start_fen=None if job["fen"] == "startpos" else job["fen"],
+            )
 
     finally:
-        print("\nShutting down engines...")
-        if white:
-            white.quit()
-        if black:
-            black.quit()
+        for engine in engines.values():
+            engine.quit()
+
 
 if __name__ == "__main__":
     main()
