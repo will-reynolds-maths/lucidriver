@@ -1,5 +1,5 @@
 from datetime import datetime
-from lucidriver.cli import parse_args
+from lucidriver.cli import parse_args, validate_args
 from lucidriver.custom_io import load_jobs, save_pgn
 from lucidriver.engine import UCIEngine
 from lucidriver.game import play_game
@@ -25,12 +25,7 @@ def main():
     install_signal_handlers()
     
     args = parse_args()
-    if args.csv is None:
-        # single-job mode
-        if args.white is None or args.black is None:
-            raise SystemExit(
-                "error: --white and --black are required unless --csv is used"
-            )
+    validate_args(args)
     jobs = load_jobs(args)
 
     engines = {}

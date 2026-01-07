@@ -36,3 +36,12 @@ def parse_args(argv=None):
 
 
     return parser.parse_args(argv)
+
+
+def validate_args(args):
+    if args.csv is None:
+        # single-job mode
+        if args.white is None or args.black is None:
+            raise SystemExit(
+                "error: --white and --black are required unless --csv is used"
+            )

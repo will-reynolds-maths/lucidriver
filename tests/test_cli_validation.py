@@ -1,20 +1,23 @@
 import pytest
-from lucidriver.cli import parse_args
+from lucidriver.cli import parse_args, validate_args
 
 
-def test_white_and_black_are_required():
+def test_fen_mode_white_and_black_are_required():
+    args = parse_args(["--fen", "8/8/8/8/8/8/8/8 w - - 0 1"])
     with pytest.raises(SystemExit):
-        parse_args([])
+        validate_args(args)
 
 
-def test_white_required_black_missing():
+def test_fen_mode_white_required_black_missing():
+    args = parse_args(["--fen", "8/8/8/8/8/8/8/8 w - - 0 1", "--white", "sf"])
     with pytest.raises(SystemExit):
-        parse_args(["--fen", "8/8/8/8/8/8/8/8 w - - 0 1", "--white", "sf"])
+        validate_args(args)
 
 
-def test_black_required_white_missing():
+def test_fen_mode_black_required_white_missing():
+    args = parse_args(["--fen", "8/8/8/8/8/8/8/8 w - - 0 1", "--black", "lc0"])
     with pytest.raises(SystemExit):
-        parse_args(["--fen", "8/8/8/8/8/8/8/8 w - - 0 1", "--black", "lc0"])
+        validate_args(args)
 
 
 def test_white_and_black_present_ok():
