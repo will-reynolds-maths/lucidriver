@@ -4,12 +4,12 @@ import argparse
 # Argument parsing
 # ----------------------------
 
-def parse_args():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(
-        description="Batch engine games with per-move limitation from the command line"
+        description="CLI to batch chess engine games with asymmetric per-move limitation"
     )
 
-    input_mode = parser.add_mutually_exclusive_group(required=True)
+    input_mode = parser.add_mutually_exclusive_group(required=False)
 
     input_mode.add_argument(
         "--fen",
@@ -24,8 +24,8 @@ def parse_args():
     )
 
 
-    parser.add_argument("--white", choices=["sf", "lc0"])
-    parser.add_argument("--black", choices=["sf", "lc0"])
+    parser.add_argument("--white", choices=["sf", "lc0"], required=True)
+    parser.add_argument("--black", choices=["sf", "lc0"], required=True)
 
     white_limit = parser.add_mutually_exclusive_group()
     white_limit.add_argument("--white-depth", type=int)
@@ -36,4 +36,4 @@ def parse_args():
     black_limit.add_argument("--black-nodes", type=int)
 
 
-    return parser.parse_args()
+    return parser.parse_args(argv)

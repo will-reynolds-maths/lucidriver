@@ -1,0 +1,108 @@
+import csv
+import chess, chess.pgn
+from datetime import datetime
+from typing import cast
+from lucidriver.custom_types import EngineName, Job
+
+
+# ----------------------------
+# FEN/CSV input
+# ----------------------------
+
+def parse_engine_name(value: str, *, field: str) -> EngineName:
+    value = value.strip()
+    if value not in ("sf", "lc0"):
+        raise ValueError(f"Invalid engine name for {field}: {value!r}")
+    return cast(EngineName, value)
+
+def _job_from_csv_row(row: dict[str, str]) -> Job:
+    return {
+        "fen": row.get("fen", "").strip() or None,
+        "white": parse_engine_name(row["white"], field="white"),
+        "black": parse_engine_name(row["black"], field="black"),
+        "white_depth": int(row["white_depth"]) if row.get("white_depth") else None,
+        "white_nodes": int(row["white_nodes"]) if row.get("white_nodes") else None,
+        "black_depth": int(row["black_depth"]) if row.get("black_depth") else None,
+        "black_nodes": int(row["black_nodes"]) if row.get("black_nodes") else None,
+    }
+
+def load_jobs_from_csv(path: str) -> list[Job]:
+    with open(path, newline="") as f:
+        reader = csv.DictReader(f)
+
+        required = {"white", "black"}
+        missing = required - set(reader.fieldnames or [])
+
+        if missing:
+            raise ValueError(f"CSV missing required columns: {', '.join(sorted(missing))}")
+
+        jobs: list[Job] = []
+
+        for row in reader:
+            jobs.append(_job_from_csv_row(row))
+
+    return jobs
+
+
+def job_from_args(args) -> Job:
+    return {
+        "fen": args.fen,
+        "white": parse_engine_name(args.white, field="white"),
+        "black": parse_engine_name(args.black, field="black"),
+        "white_depth": args.white_depth,
+        "white_nodes": args.white_nodes,
+        "black_depth": args.black_depth,
+        "black_nodes": args.black_nodes,
+    }
+
+def load_jobs(args):
+    if args.csv:
+        return load_jobs_from_csv(args.csv)
+    else:
+        return [job_from_args(args)]
+
+# ----------------------------
+# PGN output
+# ----------------------------
+
+def make_pgn(moves=[],
+             event="Engine Match",
+             site="Local",
+             round_num=1,
+             white_plyr="NN",
+             black_plyr="NN",
+             start_fen=None
+             ) -> str:
+    game = chess.pgn.Game()
+
+    if start_fen:
+        game.headers["FEN"] = start_fen
+        game.setup(chess.Board(start_fen))
+
+    node = game
+    for move in moves:
+        node = node.add_variation(chess.Move.from_uci(move))
+    
+    result = "*"
+    if moves and node.san()[-1] == "#": # type: ignore
+        result = "1-0" if len(moves) % 2 == 1 else "0-1"
+
+    game.headers["Event"] = event
+    game.headers["Site"] = site
+    game.headers["Date"] = datetime.now().strftime("%Y.%m.%d")
+    game.headers["Round"] = str(round_num)
+    game.headers["White"] = white_plyr
+    game.headers["Black"] = black_plyr
+    game.headers["Result"] = result
+
+    exporter = chess.pgn.StringExporter(headers=True, variations=False, comments=False)
+    pgn = game.accept(exporter) + '\n\n\n'
+    return pgn
+
+def write_pgn(path: str, pgn: str) -> None:
+    with open(path, "a") as f:
+        f.write(pgn)
+
+def save_pgn(path: str, **kwargs) -> None:
+    pgn = make_pgn(**kwargs)
+    write_pgn(path, pgn)
