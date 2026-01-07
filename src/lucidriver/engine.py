@@ -1,4 +1,5 @@
 import subprocess, threading, queue
+from chess import Board
 
 
 # ----------------------------
@@ -40,11 +41,8 @@ class UCIEngine:
             if self.q.get() == "readyok":
                 break
 
-    def set_position(self, moves, fen=None):
-        if fen:
-            self.send(f"position fen {fen} moves {' '.join(moves)}")
-        else:
-            self.send(f"position startpos moves {' '.join(moves)}")
+    def set_position(self, board: Board):
+        self.send(f"position fen {board.fen()}")
 
     def go(self, limit_cmd):
         self.send(f"go {limit_cmd}")

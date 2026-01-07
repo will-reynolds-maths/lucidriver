@@ -12,12 +12,12 @@ def play_game(white,
               black_name,
               shutdown_event,
               start_fen=None):
-    uci_strings = []
     board = Board(start_fen) if start_fen else Board()
 
     while not shutdown_event.is_set():
         if board.is_game_over(claim_draw=True):
             reason = board.outcome(claim_draw=True)
+
             if reason:
                 print(f"\nGame terminated. Result: {reason.result()}")
             else:
@@ -33,32 +33,30 @@ def play_game(white,
             engine = black
             go_cmd = black_go
             name = black_name
-        move_number = len(uci_strings) // 2 + 1
 
-        engine.set_position(uci_strings, start_fen)
-        print(f"\rMove {move_number}, {name} thinking...", end="", flush=True)
-        uci_string = engine.go(go_cmd)
+        engine.set_position(board)
+        print(f"\rMove {board.fullmove_number}, {name} thinking...", end="", flush=True)
+        uci = engine.go(go_cmd)
 
         if shutdown_event.is_set():
             print("\nGame terminated.")
             break
 
-        if uci_string is None:
+        if uci is None:
             print("\nEngine did not return a move.")
             break
 
         try:
-            move = Move.from_uci(uci_string)
+            move = Move.from_uci(uci)
         except ValueError:
-            print(f"\nInvalid UCI move received: {uci_string!r}")
+            print(f"\nInvalid UCI move received: {uci!r}")
             break
 
         if move not in board.legal_moves:
-            print(f"\nIllegal move received: {uci_string!r}")
+            print(f"\nIllegal move received: {board.san(move)!r}")
             break
 
-        print(f"\rMove {move_number}, {name} played: {board.san(move)}          ")
+        print(f"\rMove {board.fullmove_number}, {name} played: {board.san(move)}          ")
         board.push(move)
-        uci_strings.append(uci_string)
 
     return board
