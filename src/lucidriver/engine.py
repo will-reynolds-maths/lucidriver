@@ -7,7 +7,8 @@ from chess import Board
 # ----------------------------
 
 class UCIEngine:
-    def __init__(self, cmd, shutdown_event):
+    def __init__(self, name, cmd, shutdown_event):
+        self.name = name
         self.proc = subprocess.Popen(
             cmd,
             stdin=subprocess.PIPE,

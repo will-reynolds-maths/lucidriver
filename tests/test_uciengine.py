@@ -38,7 +38,7 @@ def make_engine(monkeypatch, stdout_lines):
     monkeypatch.setattr("subprocess.Popen", fake_popen)
 
     shutdown_event = threading.Event()
-    engine = UCIEngine(["fake-engine"], shutdown_event)
+    engine = UCIEngine("", ["fake-engine"], shutdown_event)
     return engine, fake_proc, shutdown_event
 
 

@@ -1,6 +1,7 @@
 from datetime import datetime
 from lucidriver.cli import parse_args, validate_args
 from lucidriver.custom_io import load_jobs, save_pgn
+from lucidriver.custom_types import Job
 from lucidriver.engine import UCIEngine
 from lucidriver.game import play_game
 from lucidriver.runtime import shutdown_event, install_signal_handlers
@@ -21,6 +22,42 @@ def build_go(depth, nodes, side):
         print(f"Warning: no limit specified for {side}; defaulting to depth 1")
         return "depth 1"
 
+def refresh_engines_cache(
+    engines: dict[str, UCIEngine],
+    job: Job,
+    shutdown_event,
+) -> tuple[UCIEngine, str, UCIEngine, str]:
+    white_key = job["white"]
+    black_key = job["black"]
+
+    if white_key not in engines:
+        engines[white_key] = UCIEngine(
+            white_key,
+            ENGINE_CMDS[white_key],
+            shutdown_event=shutdown_event,
+        )
+
+    if black_key not in engines:
+        engines[black_key] = UCIEngine(
+            black_key,
+            ENGINE_CMDS[black_key],
+            shutdown_event=shutdown_event,
+        )
+
+    white_engine = engines[white_key]
+    black_engine = engines[black_key]
+
+    white_go = build_go(job["white_depth"], job["white_nodes"], "White")
+    black_go = build_go(job["black_depth"], job["black_nodes"], "Black")
+
+    return white_engine, white_go, black_engine, black_go
+
+def shutdown_engines(cache: dict[str, UCIEngine]) -> None:
+    for engine in cache.values():
+        engine.quit()
+
+
+
 def main():
     install_signal_handlers()
     
@@ -28,7 +65,7 @@ def main():
     validate_args(args)
     jobs = load_jobs(args)
 
-    engines = {}
+    engines_cache = {}
     try:
         pgn_file = (
             "./outs/"
@@ -37,19 +74,9 @@ def main():
         )
 
         for round_num, job in enumerate(jobs, start=1):
-            white_key = job["white"]
-            black_key = job["black"]
-
-            if white_key not in engines:
-                engines[white_key] = UCIEngine(ENGINE_CMDS[white_key], shutdown_event=shutdown_event)
-            if black_key not in engines:
-                engines[black_key] = UCIEngine(ENGINE_CMDS[black_key], shutdown_event=shutdown_event)
-
-            white = engines[white_key]
-            black = engines[black_key]
-
-            white_go = build_go(job["white_depth"], job["white_nodes"], "White")
-            black_go = build_go(job["black_depth"], job["black_nodes"], "Black")
+            white, white_go, black, black_go = refresh_engines_cache(engines_cache,
+                                                                     job,
+                                                                     shutdown_event)
 
             board = play_game(
                 round_num,
@@ -57,8 +84,6 @@ def main():
                 black,
                 white_go,
                 black_go,
-                white_key,
-                black_key,
                 shutdown_event,
                 job["fen"] if job["fen"] else None
             )
@@ -67,14 +92,13 @@ def main():
                 pgn_file,
                 board,
                 round_num=round_num,
-                white_plyr=f"{white_key} at {white_go}",
-                black_plyr=f"{black_key} at {black_go}",
+                white_plyr=f"{white.name} at {white_go}",
+                black_plyr=f"{black.name} at {black_go}",
                 start_fen=job["fen"] if job["fen"] else None,
             )
 
     finally:
-        for engine in engines.values():
-            engine.quit()
+        shutdown_engines(engines_cache)
 
 
 if __name__ == "__main__":

@@ -9,8 +9,6 @@ def play_game(round_num,
               black,
               white_go,
               black_go,
-              white_name,
-              black_name,
               shutdown_event,
               start_fen=None):
     board = Board(start_fen) if start_fen else Board()
@@ -29,11 +27,11 @@ def play_game(round_num,
         if board.turn == WHITE:
             engine = white
             go_cmd = white_go
-            name = white_name
+            name = white.name
         else:
             engine = black
             go_cmd = black_go
-            name = black_name
+            name = black.name
 
         engine.set_position(board)
         print(f"\rGame {round_num}: move {board.fullmove_number}. "
