@@ -7,9 +7,9 @@ from lucidriver.game import play_game
 from lucidriver.runtime import shutdown_event, install_signal_handlers
 
 
-SF_CMD = ["./stockfish/stockfish-windows-x86-64-avx2.exe"]
-LC0_CMD = ["./lc0/lc0.exe", "--weights=./lc0/791556.pb.gz"]
-ENGINE_PATHS = {"sf": SF_CMD, "lc0": LC0_CMD}
+SF_PATHS = ["./stockfish/stockfish-windows-x86-64-avx2.exe"]
+LC0_PATHS = ["./lc0/lc0.exe", "--weights=./lc0/791556.pb.gz"]
+ENGINE_PATHS = {"sf": SF_PATHS, "lc0": LC0_PATHS}
 
 def build_go(depth, nodes, side):
     if nodes and depth:
