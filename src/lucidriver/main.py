@@ -12,6 +12,18 @@ SF_PATHS = ["./stockfish/stockfish-windows-x86-64-avx2.exe"]
 LC0_PATHS = ["./lc0/lc0.exe", "--weights=./lc0/791556.pb.gz"]
 ENGINE_PATHS = {"sf": SF_PATHS, "lc0": LC0_PATHS}
 
+# we need a better system of naming the files, man
+# manually inserting path elements? smells very bad
+def make_filename(args):
+    timestamp = datetime.now().strftime("%Y-%m-%d_%H%M%S_")
+    if args.csv:
+        filename = args.csv.split('\\')[-1]
+        filename = ".\\outs\\" + timestamp + filename[:-4] + ".pgn"
+    else:
+        filename = ".\\outs\\" + timestamp + "games_from_fen.pgn"
+    return filename
+
+
 def build_go(job: Job, side):
     depth = job[side.lower() + "_depth"]
     nodes = job[side.lower() + "_nodes"]
@@ -27,8 +39,7 @@ def build_go(job: Job, side):
         return "depth 1"
 
 def assign_players(job: Job,
-                   shutdown_event:
-                   Event,
+                   shutdown_event: Event,
                    cache: dict[str, UCIEngine]
                    ) -> tuple[Player, Player]:
     white_key = job["white"]
@@ -64,7 +75,6 @@ def shutdown_engines(cache: dict[str, UCIEngine]) -> None:
         engine.quit()
 
 
-
 def main() -> None:
     install_signal_handlers()
     
@@ -74,11 +84,7 @@ def main() -> None:
 
     engines_cache = {}
     try:
-        pgn_file = (
-            "./outs/"
-            + datetime.now().strftime("%Y-%m-%d_%H%M%S_")
-            + "engine_games.pgn"
-        )
+        pgn_file = make_filename(args)
 
         for round_num, job in enumerate(jobs, start=1):
             white, black = assign_players(job, shutdown_event, engines_cache,)
