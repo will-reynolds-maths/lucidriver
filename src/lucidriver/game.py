@@ -11,6 +11,7 @@ def play_game(round_num,
               black_go,
               shutdown_event,
               start_fen=None):
+    
     board = Board(start_fen) if start_fen else Board()
 
     while not shutdown_event.is_set():

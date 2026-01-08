@@ -9,11 +9,11 @@ from lucidriver.runtime import shutdown_event, install_signal_handlers
 
 SF_CMD = ["./stockfish/stockfish-windows-x86-64-avx2.exe"]
 LC0_CMD = ["./lc0/lc0.exe", "--weights=./lc0/791556.pb.gz"]
-ENGINE_CMDS = {"sf": SF_CMD, "lc0": LC0_CMD}
+ENGINE_PATHS = {"sf": SF_CMD, "lc0": LC0_CMD}
 
 def build_go(depth, nodes, side):
     if nodes and depth:
-        raise ValueError("Both depth and nodes specified for one side")
+        raise ValueError(f"Both depth {depth} and nodes {nodes} specified for {side}")
     elif nodes is not None:
         return f"nodes {nodes}"
     elif depth is not None:
@@ -33,14 +33,14 @@ def refresh_engines_cache(
     if white_key not in engines:
         engines[white_key] = UCIEngine(
             white_key,
-            ENGINE_CMDS[white_key],
+            ENGINE_PATHS[white_key],
             shutdown_event=shutdown_event,
         )
 
     if black_key not in engines:
         engines[black_key] = UCIEngine(
             black_key,
-            ENGINE_CMDS[black_key],
+            ENGINE_PATHS[black_key],
             shutdown_event=shutdown_event,
         )
 
