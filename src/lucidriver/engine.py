@@ -7,8 +7,7 @@ from chess import Board
 # ----------------------------
 
 class UCIEngine:
-    def __init__(self, name, cmd, shutdown_event):
-        self.name = name
+    def __init__(self, cmd, shutdown_event):
         self.proc = subprocess.Popen(
             cmd,
             stdin=subprocess.PIPE,
@@ -42,11 +41,11 @@ class UCIEngine:
             if self.q.get() == "readyok":
                 break
 
-    def set_position(self, board: Board):
+    def set_position(self, board: Board) -> None:
         self.send(f"position fen {board.fen()}")
 
-    def go(self, limit_cmd):
-        self.send(f"go {limit_cmd}")
+    def go(self, limit) -> str:
+        self.send(f"go {limit}")
         while not self.shutdown_event.is_set():
             try:
                 line = self.q.get(timeout=0.1)
@@ -57,7 +56,7 @@ class UCIEngine:
 
         # Cooperative cancellation
         self.send("stop")
-        return "(none)"
+        return "0000"
 
     def quit(self):
         try:

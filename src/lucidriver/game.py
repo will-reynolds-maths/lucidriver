@@ -1,16 +1,17 @@
+from threading import Event
 from chess import Board, Move, WHITE
+from lucidriver.custom_types import Player
 
 # ----------------------------
 # Game logic
 # ----------------------------
 
-def play_game(round_num,
-              white,
-              black,
-              white_go,
-              black_go,
-              shutdown_event,
-              start_fen=None):
+def play_game(round_num: int,
+              white: Player,
+              black: Player,
+              shutdown_event: Event,
+              start_fen: str | None =None
+              ) -> Board:
     
     board = Board(start_fen) if start_fen else Board()
 
@@ -26,38 +27,29 @@ def play_game(round_num,
             break
 
         if board.turn == WHITE:
-            engine = white
-            go_cmd = white_go
-            name = white.name
+            player = white
         else:
-            engine = black
-            go_cmd = black_go
-            name = black.name
+            player = black
 
-        engine.set_position(board)
+        player.set_position(board)
         print(f"\rGame {round_num}: move {board.fullmove_number}. "
-              f"{name} thinking... ", end="")
-        uci = engine.go(go_cmd)
+              f"{player.name} thinking... ", end="")
+        uci = player.go()
 
         if shutdown_event.is_set():
             print(f"\nGame {round_num} terminated.")
-            break
-
-        if uci is None:
-            print(f"\nGame {round_num}: move {board.fullmove_number}. "
-                  f"{name} did not return a move.")
             break
 
         try:
             move = Move.from_uci(uci)
         except ValueError:
             print(f"\nGame {round_num}: move {board.fullmove_number}. "
-                  f"{name} returned invalid UCI move: {uci!r}")
+                  f"{player.name} returned invalid UCI move: {uci!r}")
             break
 
         if move not in board.legal_moves:
             print(f"\nGame {round_num}: move {board.fullmove_number}. "
-                  f"{name} returned illegal move: {board.san(move)!r}")
+                  f"{player.name} returned illegal move: {board.san(move)!r}")
             break
 
         board.push(move)

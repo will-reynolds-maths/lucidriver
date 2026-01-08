@@ -1,7 +1,7 @@
 from datetime import datetime
 from lucidriver.cli import parse_args, validate_args
 from lucidriver.custom_io import load_jobs, save_pgn
-from lucidriver.custom_types import Job
+from lucidriver.custom_types import Job, Player
 from lucidriver.engine import UCIEngine
 from lucidriver.game import play_game
 from lucidriver.runtime import shutdown_event, install_signal_handlers
@@ -22,35 +22,39 @@ def build_go(depth, nodes, side):
         print(f"Warning: no limit specified for {side}; defaulting to depth 1")
         return "depth 1"
 
-def refresh_engines_cache(
-    engines: dict[str, UCIEngine],
+def assign_players(
     job: Job,
     shutdown_event,
-) -> tuple[UCIEngine, str, UCIEngine, str]:
+    cache: dict[str, UCIEngine]
+) -> tuple[Player, Player]:
     white_key = job["white"]
     black_key = job["black"]
 
-    if white_key not in engines:
-        engines[white_key] = UCIEngine(
-            white_key,
+    if white_key not in cache:
+        cache[white_key] = UCIEngine(
             ENGINE_PATHS[white_key],
             shutdown_event=shutdown_event,
         )
 
-    if black_key not in engines:
-        engines[black_key] = UCIEngine(
-            black_key,
+    if black_key not in cache:
+        cache[black_key] = UCIEngine(
             ENGINE_PATHS[black_key],
             shutdown_event=shutdown_event,
         )
 
-    white_engine = engines[white_key]
-    black_engine = engines[black_key]
-
     white_go = build_go(job["white_depth"], job["white_nodes"], "White")
     black_go = build_go(job["black_depth"], job["black_nodes"], "Black")
 
-    return white_engine, white_go, black_engine, black_go
+    white = Player(name=white_key, 
+                   engine=cache[white_key],
+                   limit=white_go
+                   )
+    black = Player(name=black_key, 
+                   engine=cache[black_key],
+                   limit=black_go
+                   )
+
+    return white, black
 
 def shutdown_engines(cache: dict[str, UCIEngine]) -> None:
     for engine in cache.values():
@@ -74,16 +78,12 @@ def main():
         )
 
         for round_num, job in enumerate(jobs, start=1):
-            white, white_go, black, black_go = refresh_engines_cache(engines_cache,
-                                                                     job,
-                                                                     shutdown_event)
+            white, black = assign_players(job, shutdown_event, engines_cache,)
 
             board = play_game(
                 round_num,
                 white,
                 black,
-                white_go,
-                black_go,
                 shutdown_event,
                 job["fen"] if job["fen"] else None
             )
@@ -92,8 +92,8 @@ def main():
                 pgn_file,
                 board,
                 round_num=round_num,
-                white_plyr=f"{white.name} at {white_go}",
-                black_plyr=f"{black.name} at {black_go}",
+                white_plyr=f"{white.name} at {white.limit}",
+                black_plyr=f"{black.name} at {white.limit}",
                 start_fen=job["fen"] if job["fen"] else None,
             )
 

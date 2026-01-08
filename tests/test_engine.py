@@ -38,7 +38,7 @@ def make_engine(monkeypatch, stdout_lines):
     monkeypatch.setattr("subprocess.Popen", fake_popen)
 
     shutdown_event = threading.Event()
-    engine = UCIEngine("", ["fake-engine"], shutdown_event)
+    engine = UCIEngine(["fake-engine"], shutdown_event)
     return engine, fake_proc, shutdown_event
 
 
@@ -76,7 +76,7 @@ def test_go_returns_bestmove(monkeypatch):
     assert "go depth 1" in proc.writes
 
 
-def test_go_shutdown_returns_none(monkeypatch):
+def test_go_shutdown_returns_null_move(monkeypatch):
     engine, proc, shutdown = make_engine(
         monkeypatch,
         stdout_lines=["uciok", "readyok"]
@@ -85,7 +85,7 @@ def test_go_shutdown_returns_none(monkeypatch):
     shutdown.set()
     move = engine.go("depth 1")
 
-    assert move == "(none)"
+    assert move == "0000"
     assert "stop" in proc.writes
 
 
