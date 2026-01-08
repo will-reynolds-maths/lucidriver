@@ -1,4 +1,5 @@
 from datetime import datetime
+from threading import Event
 from lucidriver.cli import parse_args, validate_args
 from lucidriver.custom_io import load_jobs, save_pgn
 from lucidriver.custom_types import Job, Player
@@ -11,7 +12,10 @@ SF_PATHS = ["./stockfish/stockfish-windows-x86-64-avx2.exe"]
 LC0_PATHS = ["./lc0/lc0.exe", "--weights=./lc0/791556.pb.gz"]
 ENGINE_PATHS = {"sf": SF_PATHS, "lc0": LC0_PATHS}
 
-def build_go(depth, nodes, side):
+def build_go(job: Job, side):
+    depth = job[side.lower() + "_depth"]
+    nodes = job[side.lower() + "_nodes"]
+
     if nodes and depth:
         raise ValueError(f"Both depth {depth} and nodes {nodes} specified for {side}")
     elif nodes is not None:
@@ -22,13 +26,15 @@ def build_go(depth, nodes, side):
         print(f"Warning: no limit specified for {side}; defaulting to depth 1")
         return "depth 1"
 
-def assign_players(
-    job: Job,
-    shutdown_event,
-    cache: dict[str, UCIEngine]
-) -> tuple[Player, Player]:
+def assign_players(job: Job,
+                   shutdown_event:
+                   Event,
+                   cache: dict[str, UCIEngine]
+                   ) -> tuple[Player, Player]:
     white_key = job["white"]
     black_key = job["black"]
+    white_go = build_go(job, "white")
+    black_go = build_go(job, "black")
 
     if white_key not in cache:
         cache[white_key] = UCIEngine(
@@ -41,9 +47,6 @@ def assign_players(
             ENGINE_PATHS[black_key],
             shutdown_event=shutdown_event,
         )
-
-    white_go = build_go(job["white_depth"], job["white_nodes"], "White")
-    black_go = build_go(job["black_depth"], job["black_nodes"], "Black")
 
     white = Player(name=white_key, 
                    engine=cache[white_key],
@@ -62,7 +65,7 @@ def shutdown_engines(cache: dict[str, UCIEngine]) -> None:
 
 
 
-def main():
+def main() -> None:
     install_signal_handlers()
     
     args = parse_args()
