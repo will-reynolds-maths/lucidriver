@@ -2,10 +2,23 @@ import pytest
 import threading
 from lucidriver.main import assign_players, shutdown_engines
 from lucidriver.custom_types import Job
+from chess import Board
+
+class FakeEngine:
+        def __init__(self, cmd, shutdown_event):
+            self.cmd = cmd
+            self.shutdown_event = shutdown_event
+        def set_position(self, board: Board) -> None: ...
+        def go(self, limit: str) -> str: ...
+        def quit(self) -> None: ...
 
 
+def test_assign_players_creates_and_reuses_engines(monkeypatch):
+    monkeypatch.setattr(
+        "lucidriver.engine.UCIEngine",
+        FakeEngine
+    )
 
-def test_assign_players_creates_and_reuses_engines():
     engines = {}
     job: Job = {
         "white": "sf",
@@ -19,12 +32,12 @@ def test_assign_players_creates_and_reuses_engines():
     shutdown_event = threading.Event()
 
     white1, black1 = assign_players(job, shutdown_event, engines)
-
     white2, black2 = assign_players(job, shutdown_event, engines)
 
     assert white1.engine is white2.engine
     assert black1.engine is black2.engine
     assert len(engines) == 2
+
 
 
 def test_shutdown_engines_calls_quit_on_all_engines(mocker):
