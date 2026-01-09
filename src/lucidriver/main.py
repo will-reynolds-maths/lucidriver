@@ -6,7 +6,7 @@ from lucidriver.custom_io import load_jobs, save_pgn
 from lucidriver.custom_types import Job, Player
 from lucidriver.engine import UCIEngine
 from lucidriver.game import play_game
-from lucidriver.runtime import shutdown_event, install_signal_handlers
+from lucidriver.runtime import install_signal_handlers
 
 
 SF_PATHS = ["./stockfish/stockfish-windows-x86-64-avx2.exe"]
@@ -115,7 +115,7 @@ def main() -> None:
     
     jobs = load_jobs(args)
     source = "CSV" if args.csv else "FEN"
-    print(f"Loaded {len(jobs)} jobs from {source}")
+    print(f"\nLoaded {len(jobs)} jobs from {source}.\n")
 
     process_jobs(jobs, output_path, shutdown_event)
 
