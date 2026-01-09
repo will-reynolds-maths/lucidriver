@@ -1,4 +1,5 @@
 from datetime import datetime
+from pathlib import Path
 from threading import Event
 from lucidriver.cli import parse_args, validate_args
 from lucidriver.custom_io import load_jobs, save_pgn
@@ -12,16 +13,19 @@ SF_PATHS = ["./stockfish/stockfish-windows-x86-64-avx2.exe"]
 LC0_PATHS = ["./lc0/lc0.exe", "--weights=./lc0/791556.pb.gz"]
 ENGINE_PATHS = {"sf": SF_PATHS, "lc0": LC0_PATHS}
 
-# we need a better system of naming the files, man
-# manually inserting path elements? smells very bad
 def make_filename(args):
     timestamp = datetime.now().strftime("%Y-%m-%d_%H%M%S_")
+    out_dir = Path("outs")
+
     if args.csv:
-        filename = args.csv.split('\\')[-1]
-        filename = ".\\outs\\" + timestamp + filename[:-4] + ".pgn"
+        csv_path = Path(args.csv)
+        base_name = csv_path.stem
     else:
-        filename = ".\\outs\\" + timestamp + "games_from_fen.pgn"
-    return filename
+        base_name = "games_from_fen"
+
+    filename = timestamp + base_name
+    return (out_dir / filename).with_suffix(".pgn")
+
 
 
 def build_go(job: Job, side):
@@ -74,41 +78,46 @@ def shutdown_engines(cache: dict[str, UCIEngine]) -> None:
     for engine in cache.values():
         engine.quit()
 
-
-def main() -> None:
-    install_signal_handlers()
-    
-    args = parse_args()
-    validate_args(args)
-    jobs = load_jobs(args)
-
+def process_jobs(jobs, output_path, shutdown_event) -> None:
     engines_cache = {}
     try:
-        pgn_file = make_filename(args)
-
         for round_num, job in enumerate(jobs, start=1):
-            white, black = assign_players(job, shutdown_event, engines_cache,)
+            white, black = assign_players(job, shutdown_event, engines_cache)
+            start_fen = job["fen"] or None
 
             board = play_game(
-                round_num,
-                white,
-                black,
-                shutdown_event,
-                job["fen"] if job["fen"] else None
+                round_num=round_num,
+                white=white,
+                black=black,
+                shutdown_event=shutdown_event,
+                start_fen=start_fen
             )
 
             save_pgn(
-                pgn_file,
-                board,
+                path=output_path,
+                board=board,
                 round_num=round_num,
                 white_plyr=f"{white.name} at {white.limit}",
-                black_plyr=f"{black.name} at {white.limit}",
-                start_fen=job["fen"] if job["fen"] else None,
+                black_plyr=f"{black.name} at {black.limit}",
+                start_fen=start_fen
             )
 
     finally:
         shutdown_engines(engines_cache)
 
+
+def main() -> None:
+    shutdown_event = install_signal_handlers()
+    
+    args = parse_args()
+    validate_args(args)
+    output_path = make_filename(args)
+    
+    jobs = load_jobs(args)
+    source = "CSV" if args.csv else "FEN"
+    print(f"Loaded {len(jobs)} jobs from {source}")
+
+    process_jobs(jobs, output_path, shutdown_event)
 
 if __name__ == "__main__":
     main()

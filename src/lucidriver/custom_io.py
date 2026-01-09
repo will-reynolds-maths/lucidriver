@@ -1,3 +1,4 @@
+from pathlib import Path
 import csv
 from chess import Board, Termination
 from chess.pgn import Game, StringExporter
@@ -107,12 +108,12 @@ def make_pgn(board: Board,
     pgn = game.accept(exporter) + '\n\n\n'
     return pgn
 
-
-def write_pgn(path: str, pgn: str) -> None:
-    with open(path, "a") as f:
+def write_pgn(path: Path, pgn: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as f:
         f.write(pgn)
 
-
-def save_pgn(path: str, *args, **kwargs) -> None:
+def save_pgn(path: Path | str, *args, **kwargs) -> None:
+    path = Path(path)
     pgn = make_pgn(*args, **kwargs)
     write_pgn(path, pgn)

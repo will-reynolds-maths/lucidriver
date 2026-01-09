@@ -60,5 +60,5 @@ def test_filename_includes_pgn_extension():
     file1 = make_filename(args1)
     file2 = make_filename(args2)
 
-    assert file1[-4:] == ".pgn"
-    assert file2[-4:] == ".pgn"
+    assert file1.suffix == ".pgn"
+    assert file2.suffix == ".pgn"
