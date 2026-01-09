@@ -16,14 +16,9 @@ def play_game(round_num: int,
     board = Board(start_fen) if start_fen else Board()
 
     while not shutdown_event.is_set():
-        if board.is_game_over(claim_draw=True):
-            reason = board.outcome(claim_draw=True)
-
-            if reason:
-                print(f"\rGame {round_num}: {reason.result()} after {board.fullmove_number} moves.        ")
-            else:
-                print(f"\nGame {round_num} terminated.")
-            
+        reason = board.outcome(claim_draw=True)
+        if reason:
+            print(f"\rGame {round_num}: {reason.result()} after {board.fullmove_number} moves.        ")
             break
 
         if board.turn == WHITE:
