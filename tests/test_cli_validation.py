@@ -36,8 +36,8 @@ def test_white_depth_and_nodes_mutually_exclusive():
             "--fen", "8/8/8/8/8/8/8/8 w - - 0 1",
             "--white", "sf",
             "--black", "lc0",
-            "--white-depth", "10",
-            "--white-nodes", "1000",
+            "--white_depth", "10",
+            "--white_nodes", "1000",
         ])
 
 
@@ -46,7 +46,7 @@ def test_white_depth_only_ok():
         "--fen", "8/8/8/8/8/8/8/8 w - - 0 1",
         "--white", "sf",
         "--black", "lc0",
-        "--white-depth", "10",
+        "--white_depth", "10",
     ])
     assert args.white_depth == 10
     assert args.white_nodes is None
