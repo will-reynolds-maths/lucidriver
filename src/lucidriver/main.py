@@ -10,8 +10,8 @@ The general flow of data is as follows:
  2. If CSV, each row of the CSV is compiled into a `Job` (`TypedDict`, see 
  `custom_types.py`). If FEN, it is compiled into a single `Job` by itself.
  3. Within `process_jobs()`, for each `Job`, `assign_players()` reads the data and, if
- necessary, starts an engine process. This data is bundled into a `Player` object: an
- engine with a name and a limit command.
+ necessary, starts an engine process (`UCIEngine`, see `engine.py`). It  then bundles 
+ the appropriate engine process with a name and a limit command into a `Player` object.
     3a. Note that `assign_players()` re-uses live engine processes if possible. Engine 
     processes are currently only terminated when the main loop has finished.
  4. `process_jobs()` passes the `Player` objects and the starting position (`start_fen`)
@@ -31,7 +31,6 @@ The general flow of data is as follows:
 
 At any time the process can be interrupted via `Ctrl+C` (or the equivalent on other
 systems). This is ensured by passing around a `shutdown_event`; see `runtime.py`.
-
 '''
 
 
