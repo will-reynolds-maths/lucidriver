@@ -27,12 +27,12 @@ def parse_args(argv=None):
     parser.add_argument("--black", choices=["sf", "lc0"])
 
     white_limit = parser.add_mutually_exclusive_group()
-    white_limit.add_argument("--white-depth", type=int)
-    white_limit.add_argument("--white-nodes", type=int)
+    white_limit.add_argument("--white_depth", type=int)
+    white_limit.add_argument("--white_nodes", type=int)
 
     black_limit = parser.add_mutually_exclusive_group()
-    black_limit.add_argument("--black-depth", type=int)
-    black_limit.add_argument("--black-nodes", type=int)
+    black_limit.add_argument("--black_depth", type=int)
+    black_limit.add_argument("--black_nodes", type=int)
 
 
     return parser.parse_args(argv)
