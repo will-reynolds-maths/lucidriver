@@ -1,3 +1,40 @@
+'''
+Docstring for lucidriver.main
+
+If this is your first time here: start by reading `main()`, then go to `process_jobs()`,
+then read `play_game()` in `game.py`, and then read `save_pgn()` in `custom_io.py`.
+
+The general flow of data is as follows:
+ 1. Input is taken from the command line; `parse_args()` in `cli.py` determines whether
+ FEN or CSV has been given.
+ 2. If CSV, each row of the CSV is compiled into a `Job` (`TypedDict`, see 
+ `custom_types.py`). If FEN, it is compiled into a single `Job` by itself.
+ 3. Within `process_jobs()`, for each `Job`, `assign_players()` reads the data and, if
+ necessary, starts an engine process. This data is bundled into a `Player` object: an
+ engine with a name and a limit command.
+    3a. Note that `assign_players()` re-uses live engine processes if possible. Engine 
+    processes are currently only terminated when the main loop has finished.
+ 4. `process_jobs()` passes the `Player` objects and the starting position (`start_fen`)
+ to `play_game()`.
+ 5. `play_game()` orchestrates a game between the two `Player` objects, and uses a 
+ `python_chess` `Board` to keep track of game state and history.
+ 6. When the game is over, `play_game()` returns the `Board` object, containing the full
+ game: all the moves and the result.
+ 7. `process_jobs()` then passes the `Board`, along with an output path and some game
+ metadata, to `save_pgn()`.
+ 8. `save_pgn()` passes the `Board` to `make_pgn()` which constructs the string, and
+ passes that string with the output path to `write_pgn()`.
+ 9. `main()` then restarts the loop by moving onto the next `Job`.
+ 10. Once all `Job` objects have been processed, the last thing that happens in `main()`
+ is the execution of a `finally` statement, which calls the `quit()` method of all the
+ engine processes that were started.
+
+At any time the process can be interrupted via `Ctrl+C` (or the equivalent on other
+systems). This is ensured by passing around a `shutdown_event`; see `runtime.py`.
+
+'''
+
+
 from datetime import datetime
 from pathlib import Path
 from threading import Event
