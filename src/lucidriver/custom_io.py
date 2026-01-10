@@ -103,6 +103,8 @@ def make_pgn(board: Board,
     game.headers["Round"] = str(round_num)
     game.headers["White"] = white_plyr
     game.headers["Black"] = black_plyr
+    if outcome is not None:
+        game.headers["Result"] = outcome.result()
 
     exporter = StringExporter(headers=True, variations=False, comments=True)
     pgn = game.accept(exporter) + '\n\n\n'
