@@ -1,5 +1,6 @@
 import pytest
 import threading
+
 from lucidriver.main import assign_players, shutdown_engines
 from lucidriver.custom_types import Job
 from chess import Board
@@ -19,6 +20,16 @@ def test_assign_players_creates_and_reuses_engines(monkeypatch):
         FakeEngine
     )
 
+    registry = {
+         "sf": [
+             "./stockfish/stockfish-windows-x86-64-avx2.exe"
+        ], 
+        "lc0": [
+             "./lc0/lc0.exe", 
+             "--weights=./lc0/791556.pb.gz"
+        ]
+        }
+
     engines = {}
     job: Job = {
         "white": "sf",
@@ -31,8 +42,8 @@ def test_assign_players_creates_and_reuses_engines(monkeypatch):
     }
     shutdown_event = threading.Event()
 
-    white1, black1 = assign_players(job, shutdown_event, engines)
-    white2, black2 = assign_players(job, shutdown_event, engines)
+    white1, black1 = assign_players(job, registry, shutdown_event, engines)
+    white2, black2 = assign_players(job, registry, shutdown_event, engines)
 
     assert white1.engine is white2.engine
     assert black1.engine is black2.engine

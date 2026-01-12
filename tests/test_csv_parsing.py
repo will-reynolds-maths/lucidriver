@@ -7,26 +7,25 @@ from lucidriver.custom_io import (
     load_jobs,
 )
 from lucidriver.custom_io import job_from_args
-from lucidriver.custom_types import Job
 
 
 # ---lucidriver.custom_typesme ---
 
 def test_parse_engine_name_accepts_sf():
-    assert parse_engine_name("sf", field="white") == "sf"
+    assert parse_engine_name("sf", field="white", names=["sf", "lc0"]) == "sf"
 
 
 def test_parse_engine_name_accepts_lc0():
-    assert parse_engine_name("lc0", field="black") == "lc0"
+    assert parse_engine_name("lc0", field="black", names=["sf", "lc0"]) == "lc0"
 
 
 def test_parse_engine_name_strips_whitespace():
-    assert parse_engine_name("  sf  ", field="white") == "sf"
+    assert parse_engine_name("  sf  ", field="white", names=["sf", "lc0"]) == "sf"
 
 
 def test_parse_engine_name_rejects_invalid():
     with pytest.raises(ValueError, match="Invalid engine name"):
-        parse_engine_name("stockfish", field="white")
+        parse_engine_name("stockfish", field="white", names=["sf", "lc0"])
 
 
 # --- load_jobs_from_csv ---
@@ -38,7 +37,7 @@ def test_load_jobs_from_csv_single_row(tmp_path):
         "startpos,sf,lc0,8,,,\n"
     )
 
-    jobs = load_jobs_from_csv(csv_file)
+    jobs = load_jobs_from_csv(csv_file, names=["sf", "lc0"])
 
     assert len(jobs) == 1
     job = jobs[0]
@@ -60,7 +59,7 @@ def test_load_jobs_from_csv_multiple_rows(tmp_path):
         "startpos,lc0,sf,,,8,\n"
     )
 
-    jobs = load_jobs_from_csv(csv_file)
+    jobs = load_jobs_from_csv(csv_file, names=["sf", "lc0"])
 
     assert len(jobs) == 2
 
@@ -90,7 +89,7 @@ def test_load_jobs_from_csv_missing_white_column(tmp_path):
     )
 
     with pytest.raises(ValueError, match="white"):
-        load_jobs_from_csv(csv_file)
+        load_jobs_from_csv(csv_file, names=["sf", "lc0"])
 
 def test_load_jobs_from_csv_missing_black_column(tmp_path):
     csv_file = tmp_path / "jobs.csv"
@@ -100,7 +99,7 @@ def test_load_jobs_from_csv_missing_black_column(tmp_path):
     )
 
     with pytest.raises(ValueError, match="black"):
-        load_jobs_from_csv(csv_file)
+        load_jobs_from_csv(csv_file, names=["sf", "lc0"])
 
 def test_load_jobs_from_csv_ignores_extra_columns(tmp_path):
     csv_file = tmp_path / "jobs.csv"
@@ -109,7 +108,7 @@ def test_load_jobs_from_csv_ignores_extra_columns(tmp_path):
         "startpos,sf,lc0,123,xyz\n"
     )
 
-    jobs = load_jobs_from_csv(csv_file)
+    jobs = load_jobs_from_csv(csv_file, names=["sf", "lc0"])
 
     job = jobs[0]
     assert "foo" not in job
@@ -130,7 +129,7 @@ def test_job_from_args_minimal():
         csv=None,
     )
 
-    job = job_from_args(args)
+    job = job_from_args(args, names=["sf", "lc0"])
 
     assert job["fen"] == "startpos"
     assert job["white"] == "sf"
@@ -144,7 +143,7 @@ def test_job_from_args_minimal():
 def test_load_jobs_uses_csv_when_provided(monkeypatch):
     fake_jobs = [{"white": "sf", "black": "lc0"}]
 
-    def fake_csv_loader(path):
+    def fake_csv_loader(path, names):
         return fake_jobs
 
     monkeypatch.setattr(
@@ -154,7 +153,7 @@ def test_load_jobs_uses_csv_when_provided(monkeypatch):
 
     args = Namespace(csv="jobs.csv")
 
-    jobs = load_jobs(args)
+    jobs = load_jobs(args, names=["sf", "lc0"])
 
     assert jobs is fake_jobs
 
@@ -162,7 +161,7 @@ def test_load_jobs_uses_csv_when_provided(monkeypatch):
 def test_load_jobs_uses_cli_when_no_csv(monkeypatch):
     fake_job = {"white": "sf", "black": "lc0"}
 
-    def fake_job_from_args(args):
+    def fake_job_from_args(args, names):
         return fake_job
 
     monkeypatch.setattr(
@@ -172,7 +171,7 @@ def test_load_jobs_uses_cli_when_no_csv(monkeypatch):
 
     args = Namespace(csv=None)
 
-    jobs = load_jobs(args)
+    jobs = load_jobs(args, names=["sf", "lc0"])
 
     assert jobs == [fake_job]
 

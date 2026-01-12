@@ -1,55 +1,100 @@
 '''
 Docstring for lucidriver.main
 
-If this is your first time here: start by reading `main()`, then go to `process_jobs()`,
-then read `play_game()` in `game.py`, and then read `save_pgn()` in `custom_io.py`.
+If this is your first time here:
+- start by reading `main()`
+- then read `run_games()`
+- then `process_jobs()`
+- then `play_game()` in `game.py`
+- and finally `save_pgn()` in `custom_io.py`
 
-The general flow of data is as follows:
- 1. Input is taken from the command line; `parse_args()` in `cli.py` determines whether
- FEN or CSV has been given.
- 2. If CSV, each row of the CSV is compiled into a `Job` (`TypedDict`, see 
- `custom_types.py`). If FEN, it is compiled into a single `Job` by itself.
- 3. Within `process_jobs()`, for each `Job`, `assign_players()` reads the data and, if
- necessary, starts an engine process (`UCIEngine`, see `engine.py`). It  then bundles 
- the appropriate engine process with a name and a limit command into a `Player` object.
-    3a. Note that `assign_players()` re-uses live engine processes if possible. Engine 
-    processes are currently only terminated when the main loop has finished.
- 4. `process_jobs()` passes the `Player` objects and the starting position (`start_fen`)
- to `play_game()`.
- 5. `play_game()` orchestrates a game between the two `Player` objects, and uses a 
- `python_chess` `Board` to keep track of game state and history.
- 6. When the game is over, `play_game()` returns the `Board` object, containing the full
- game: all the moves and the result.
- 7. `process_jobs()` then passes the `Board`, along with an output path and some game
- metadata, to `save_pgn()`.
- 8. `save_pgn()` passes the `Board` to `make_pgn()` which constructs the string, and
- passes that string with the output path to `write_pgn()`.
- 9. `main()` then restarts the loop by moving onto the next `Job`.
- 10. Once all `Job` objects have been processed, the last thing that happens in `main()`
- is the execution of a `finally` statement, which calls the `quit()` method of all the
- engine processes that were started.
+High-level control flow
+----------------------
 
-At any time the process can be interrupted via `Ctrl+C` (or the equivalent on other
-systems). This is ensured by passing around a `shutdown_event`; see `runtime.py`.
+`main()` is a thin dispatcher. It parses command-line arguments and routes execution
+into one of two modes:
+
+- `run` mode: play one or more games
+- `engines` mode: manage the engine registry (add, remove, list)
+
+This docstring describes the `run` mode flow.
+
+General data flow in run mode
+-----------------------------
+
+1. Command-line arguments are parsed in `cli.py`. Subcommands determine whether the
+   user is running games (`run`) or managing engines (`engines`).
+
+2. In `run` mode, arguments are validated and passed to `run_games()`.
+
+3. `run_games()`:
+   - installs signal handlers and creates a `shutdown_event`
+   - loads the engine registry from `config.json`
+   - loads all requested jobs via `load_jobs()`
+   - delegates execution to `process_jobs()`
+
+4. Input jobs:
+   - If CSV input is provided, each row is compiled into a `Job`
+     (`TypedDict`, see `custom_types.py`).
+   - If a single FEN is provided, it is compiled into a single `Job`.
+
+5. Inside `process_jobs()`, for each `Job`:
+   - `assign_players()` reads the job data and engine registry
+   - engine processes (`UCIEngine`, see `engine.py`) are started if needed
+   - engine processes are cached and reused where possible
+   - each engine is paired with a name and a limit command to form a `Player`
+
+   Note:
+   Engine processes are reused across games and are only terminated when all jobs
+   have finished or execution is interrupted.
+
+6. `process_jobs()` passes:
+   - the two `Player` objects
+   - the starting position (`start_fen`, if any)
+   to `play_game()`.
+
+7. `play_game()`:
+   - orchestrates a game between the two `Player` objects
+   - uses a `python_chess.Board` to track game state and history
+   - alternates moves until the game ends or execution is interrupted
+
+8. When the game ends, `play_game()` returns the `Board`, containing:
+   - the full move list
+   - the final result
+
+9. `process_jobs()` passes the `Board`, along with output metadata, to `save_pgn()`.
+
+10. `save_pgn()`:
+    - converts the `Board` into PGN via `make_pgn()`
+    - appends the PGN to the output file
+
+11. Once all jobs are processed, `process_jobs()` ensures that all engine processes
+    are cleanly shut down via a `finally` block.
+
+Shutdown and interruption
+-------------------------
+
+At any time, execution can be interrupted via Ctrl+C (or the equivalent on other
+systems). Signal handlers set a shared `shutdown_event` (see `runtime.py`), which is
+checked cooperatively throughout the codebase to ensure clean termination.
 '''
 
 
+from argparse import Namespace
 from datetime import datetime
 from pathlib import Path
 from threading import Event
+
 from lucidriver.cli import parse_args, validate_args
 from lucidriver.custom_io import load_jobs, save_pgn
 from lucidriver.custom_types import Job, Player
 from lucidriver.engine import UCIEngine
+from lucidriver.engines_registry import handle_engines_command, load_engines_registry
 from lucidriver.game import play_game
 from lucidriver.runtime import install_signal_handlers
 
 
-SF_PATHS = ["./stockfish/stockfish-windows-x86-64-avx2.exe"]
-LC0_PATHS = ["./lc0/lc0.exe", "--weights=./lc0/791556.pb.gz"]
-ENGINE_PATHS = {"sf": SF_PATHS, "lc0": LC0_PATHS}
-
-def make_filename(args):
+def make_filename(args: Namespace):
     timestamp = datetime.now().strftime("%Y-%m-%d_%H%M%S_")
     out_dir = Path("outs")
 
@@ -62,9 +107,7 @@ def make_filename(args):
     filename = timestamp + base_name
     return (out_dir / filename).with_suffix(".pgn")
 
-
-
-def build_go(job: Job, side):
+def build_go(job: Job, side: str):
     depth = job[side.lower() + "_depth"]
     nodes = job[side.lower() + "_nodes"]
 
@@ -79,6 +122,7 @@ def build_go(job: Job, side):
         return "depth 1"
 
 def assign_players(job: Job,
+                   registry: dict[str, list[str]],
                    shutdown_event: Event,
                    cache: dict[str, UCIEngine]
                    ) -> tuple[Player, Player]:
@@ -89,13 +133,13 @@ def assign_players(job: Job,
 
     if white_key not in cache:
         cache[white_key] = UCIEngine(
-            ENGINE_PATHS[white_key],
+            registry[white_key],
             shutdown_event=shutdown_event,
         )
 
     if black_key not in cache:
         cache[black_key] = UCIEngine(
-            ENGINE_PATHS[black_key],
+            registry[black_key],
             shutdown_event=shutdown_event,
         )
 
@@ -114,11 +158,15 @@ def shutdown_engines(cache: dict[str, UCIEngine]) -> None:
     for engine in cache.values():
         engine.quit()
 
-def process_jobs(jobs, output_path, shutdown_event) -> None:
-    engines_cache = {}
+def process_jobs(jobs: list[Job],
+                 registry: dict[str, list[str]],
+                 output_path: Path,
+                 shutdown_event: Event,
+                 engines_cache={}
+                 ) -> None:
     try:
         for round_num, job in enumerate(jobs, start=1):
-            white, black = assign_players(job, shutdown_event, engines_cache)
+            white, black = assign_players(job, registry, shutdown_event, engines_cache)
             start_fen = job["fen"] or None
 
             board = play_game(
@@ -142,18 +190,37 @@ def process_jobs(jobs, output_path, shutdown_event) -> None:
         shutdown_engines(engines_cache)
 
 
-def main() -> None:
+def run_games(registry_path: Path, args: Namespace) -> None:
     shutdown_event = install_signal_handlers()
     
-    args = parse_args()
     validate_args(args)
     output_path = make_filename(args)
     
-    jobs = load_jobs(args)
+    registry = load_engines_registry(registry_path)
+    names = list(registry.keys())
+    jobs = load_jobs(args, names)
     source = "CSV" if args.csv else "FEN"
     print(f"\nLoaded {len(jobs)} jobs from {source}.\n")
 
-    process_jobs(jobs, output_path, shutdown_event)
+    process_jobs(jobs, registry, output_path, shutdown_event)
+
+
+def main() -> None:
+    try:
+        args = parse_args()
+        registry_path = Path("config.json")
+
+        if args.command == "run":
+            run_games(registry_path, args)
+        elif args.command == "engines":
+            handle_engines_command(registry_path, args)
+        else:
+            raise RuntimeError(f"Unhandled command: {args.command}")
+    except RuntimeError as e:
+        raise SystemExit(
+            f"\nError: {e}"
+        )
+
 
 if __name__ == "__main__":
     main()

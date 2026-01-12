@@ -1,14 +1,12 @@
-from typing import Literal, Optional, Protocol, TypedDict
+from typing import Optional, Protocol, TypedDict
 from chess import Board
-
-EngineName = Literal["sf", "lc0"]
 
 
 class Job(TypedDict):
     fen: Optional[str]
 
-    white: EngineName
-    black: EngineName
+    white: str
+    black: str
 
     white_depth: Optional[int]
     white_nodes: Optional[int]

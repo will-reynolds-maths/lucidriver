@@ -1,34 +1,35 @@
-from pathlib import Path
+from argparse import Namespace
 import csv
 from chess import Board, Termination
 from chess.pgn import Game, StringExporter
 from datetime import datetime
-from typing import cast
-from lucidriver.custom_types import EngineName, Job
+from pathlib import Path
+
+from lucidriver.custom_types import Job
 
 
 # ----------------------------
 # FEN/CSV input
 # ----------------------------
 
-def parse_engine_name(value: str, *, field: str) -> EngineName:
+def parse_engine_name(value: str, *, field: str, names:list[str]) -> str:
     value = value.strip()
-    if value not in ("sf", "lc0"):
+    if value not in names:
         raise ValueError(f"Invalid engine name for {field}: {value!r}")
-    return cast(EngineName, value)
+    return value
 
-def _job_from_csv_row(row: dict[str, str]) -> Job:
+def _job_from_csv_row(row: dict[str, str], names: list[str]) -> Job:
     return {
         "fen": row.get("fen", "").strip() or None,
-        "white": parse_engine_name(row["white"], field="white"),
-        "black": parse_engine_name(row["black"], field="black"),
+        "white": parse_engine_name(row["white"], field="white", names=names),
+        "black": parse_engine_name(row["black"], field="black", names=names),
         "white_depth": int(row["white_depth"]) if row.get("white_depth") else None,
         "white_nodes": int(row["white_nodes"]) if row.get("white_nodes") else None,
         "black_depth": int(row["black_depth"]) if row.get("black_depth") else None,
         "black_nodes": int(row["black_nodes"]) if row.get("black_nodes") else None,
     }
 
-def load_jobs_from_csv(path: str) -> list[Job]:
+def load_jobs_from_csv(path: str, names: list[str]) -> list[Job]:
     with open(path, newline="") as f:
         reader = csv.DictReader(f)
 
@@ -41,27 +42,27 @@ def load_jobs_from_csv(path: str) -> list[Job]:
         jobs: list[Job] = []
 
         for row in reader:
-            jobs.append(_job_from_csv_row(row))
+            jobs.append(_job_from_csv_row(row, names))
 
     return jobs
 
 
-def job_from_args(args) -> Job:
+def job_from_args(args: Namespace, names: list[str]) -> Job:
     return {
         "fen": args.fen,
-        "white": parse_engine_name(args.white, field="white"),
-        "black": parse_engine_name(args.black, field="black"),
+        "white": parse_engine_name(args.white, field="white", names=names),
+        "black": parse_engine_name(args.black, field="black", names=names),
         "white_depth": args.white_depth,
         "white_nodes": args.white_nodes,
         "black_depth": args.black_depth,
         "black_nodes": args.black_nodes,
     }
 
-def load_jobs(args):
+def load_jobs(args: Namespace, names: list[str]) -> list[Job]:
     if args.csv:
-        return load_jobs_from_csv(args.csv)
+        return load_jobs_from_csv(args.csv, names)
     else:
-        return [job_from_args(args)]
+        return [job_from_args(args, names)]
 
 # ----------------------------
 # PGN output

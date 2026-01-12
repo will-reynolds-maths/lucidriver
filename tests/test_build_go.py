@@ -1,4 +1,5 @@
 import pytest
+
 from lucidriver.main import build_go
 from lucidriver.custom_types import Job
 
