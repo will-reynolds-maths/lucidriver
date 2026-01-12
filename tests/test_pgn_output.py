@@ -1,7 +1,9 @@
 from chess import Board, Move
+
 from lucidriver.custom_io import make_pgn
 from lucidriver.main import make_filename
 from lucidriver.cli import parse_args
+
 
 def test_make_pgn_startpos_basic_game():
     board = Board()
@@ -54,8 +56,8 @@ def test_make_pgn_no_moves():
 
 
 def test_filename_includes_pgn_extension():
-    args1 = parse_args(["--fen", "8/8/8/8/8/8/8/8 w - 0 1"])
-    args2 = parse_args(["--csv", "test.csv"])
+    args1 = parse_args(["run", "--fen", "8/8/8/8/8/8/8/8 w - 0 1"])
+    args2 = parse_args(["run", "--csv", "test.csv"])
 
     file1 = make_filename(args1)
     file2 = make_filename(args2)

@@ -1,6 +1,8 @@
 import pytest
 from signal import SIGINT
+
 from lucidriver.runtime import install_signal_handlers
+
 
 def test_install_signal_handlers_sets_event_on_sigint(mocker):
     handlers = {}

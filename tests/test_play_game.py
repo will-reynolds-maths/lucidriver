@@ -1,7 +1,9 @@
 from threading import Event
 from chess import parse_square
+
 from lucidriver.game import play_game
 from lucidriver.custom_types import Player
+
 
 class FakeEngine:
     def __init__(self, moves: list[str]):

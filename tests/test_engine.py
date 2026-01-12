@@ -1,6 +1,7 @@
 import pytest
 import threading
 from chess import Board
+
 from lucidriver.engine import UCIEngine
 
 

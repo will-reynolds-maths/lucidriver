@@ -3,6 +3,7 @@ from chess import Board, Move, WHITE
 
 from lucidriver.custom_types import Player
 
+
 # ----------------------------
 # Game logic
 # ----------------------------

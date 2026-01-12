@@ -1,6 +1,7 @@
 from threading import Event
 from signal import signal, SIGINT
 
+
 def install_signal_handlers() -> Event:
     shutdown_event = Event()
 
