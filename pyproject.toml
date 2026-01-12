@@ -1,7 +1,7 @@
 [project]
 name = "lucidriver"
 version = "1.0.0"
-description = "CLI to batch chess engine games with asymmetric per-move limitation"
+description = "CLI to batch UCI chess engine games with asymmetric per-move limits"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
