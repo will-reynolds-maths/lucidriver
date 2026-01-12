@@ -4,6 +4,7 @@
 !/tests
 !*.py
 !.gitignore
+!LICENSE.txt
 !.python-version
 !pyproject.toml
 !README.md
